@@ -1,4 +1,7 @@
-# CLAUDE.md (sample: condensed and translated from the private repository)
+# CLAUDE.md
+
+*The rules file the coding agents work under, translated and trimmed of private details. The paths it mentions are
+in the private repository.*
 
 The rules most tasks need. Each section names the file with its details: read that file when your task touches the
 area. The story behind a rule is in `docs/history.md` (frozen); read it before changing a rule whose reason is not

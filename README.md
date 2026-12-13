@@ -1,34 +1,53 @@
-# Steering AI-driven development: a case study from a live product
+# A production service built by AI agents, run by me
 
-A Telegram bot and website that write a personalised Russian children's story for Russian-speaking parents abroad.
-The parent answers a short questionnaire, pays by card, gets one story. **Nobody reads a story before delivery**:
-two automatic layers decide. In production since November 2026.
+I build software by directing AI coding agents. This is a case study: a live, paid service where agents wrote the
+code and I ran the process: goals, constraints, decisions and verification. The product repository is private;
+this page is what I would show you about how it was made.
 
-The code is written by AI coding agents. I am the product owner and the manager of that process: I set the goal,
-the constraints and the rules, take the decisions that are mine (money, risk, product), and make the agent prove its
-work. The real repository is private because it runs a business; this one shows the part that matters for hiring.
+**The product.** A Telegram bot and website that write a personalised Russian children's story for Russian-speaking
+families abroad. A parent fills in a questionnaire, pays by card, and gets the story. No human reads a story before
+it is delivered, so the system has to be safe and correct on its own. Live since November 2026, with card payments,
+a subscription, refunds and electronic tax invoices in Argentina.
 
-| | |
+| Three months, one person plus agents | |
 |---|---|
-| Code | ~27,000 lines of Python, ~20,000 lines of tests (~1,100 test functions) |
-| Decisions | 21 architecture decision records, each binding: code that contradicts one is a bug |
-| Pace | 674 commits in three months, one person plus agents |
-| Money | Card payments, subscription, bundle, automatic refunds, electronic tax invoices |
+| Application code | ~27,000 lines of Python |
+| Tests | ~1,100 test functions, including end-to-end runs through the real bot dispatcher |
+| Architecture decision records | 21 |
+| Commits | ~670 |
 
-## What to notice
+## How I run AI development
 
-- **Built for no human in the loop.** Two-layer quality gate, payment kept on failure, automatic refund after three
-  failed rounds.
-- **Knows where a tool stops.** The cheap deterministic check is documented as a pre-filter, not the safety mechanism;
-  safety sits in the layer that understands context.
-- **A model never takes an irreversible action alone.** Money, deletion and sending follow rules fixed in code.
-- **Decisions cannot be quietly walked back.** Accepted ADRs are not edited; a change is a new ADR.
-- **Negative results are recorded.** A cheaper writer model made each story *dearer*, because the judge sent it back.
-- **Spending is deliberate.** The agent states the plan and cost of a long chain and waits for a yes.
+1. **One rules file the agent reads on every call: [CLAUDE.md](CLAUDE.md).** Invariants with reasons, not wishes.
+   Kept short, because it is paid for on every call.
+2. **Decisions are binding.** An accepted ADR is never edited, and code that contradicts one is a bug. That stops a
+   Thursday session from quietly undoing Tuesday's decision.
+3. **Every recurring mistake becomes a standing rule.** A refund routine once read a run-mode flag instead of the
+   order, and closed a real order as refunded with no money moving. The rule now: *what was paid is the order's own
+   fact*, and the function that allowed the bug was removed.
+4. **Checkpoints, with the cost stated.** Before a long chain the agent gives the plan and what is expensive in it,
+   then waits. Sub-agents only on approval. This came from one session that silently burned a whole usage limit.
+5. **Agent findings are candidates, not facts.** A cleanup survey reported "dead code" that turned out to be part of
+   the writer's prompt. Verifying before deleting changed the plan.
+6. **Wrong things are made structurally hard.** A test fails if the core imports a framework, a database constraint
+   makes a double gift impossible, a pre-commit hook refuses control characters.
 
-## Read next
+## Decisions worth a look
 
-- [How I steer AI development, and the mistakes that became rules](docs/01-how-i-steer-ai-development.md)
-- [Twelve decisions worth looking at](docs/03-decisions.md)
-- [Architecture](docs/02-architecture.md) and [measuring honestly](docs/04-measuring-honestly.md)
-- [Real artefacts](samples/): the agent's rules file, one ADR, the test that enforces the architecture
+- **No human in the loop, by design.** Every story passes two gates: a free deterministic filter, then a model judge
+  working from a versioned rubric. A failed generation keeps the payment, and after three failed rounds the refund
+  is automatic.
+- **A model never takes an irreversible action.** Moving money, deleting and sending are decided by rules fixed in
+  code.
+- **Knowing where a tool stops.** The word-list filter is documented as a pre-filter only, and must not be grown into
+  child-safety detection. Safety lives in the layer that understands context.
+- **Overruling the agent's caution.** It stopped sales whenever the exchange-rate source was down. I required the
+  last known rate plus a second live source: a safeguard that stops revenue is not free.
+- **Product judgement over engineering elegance.** Refunds on a three-story bundle went from per-part shares to all
+  or nothing within a day, as a new ADR replacing a section of the old one.
+- **Measuring honestly.** A cheaper model made each story more expensive, because the judge kept sending its drafts
+  back. That went into the record as a result. The judge itself was calibrated from blocking 82% of ordinary drafts
+  down to 13%, while still catching every known-bad story.
+
+**Architecture in one line:** one core and three adapters (bot, website, owner's dashboard). The core imports no
+framework, and a test enforces it.
