@@ -1,59 +1,51 @@
-# сюжетно — a live product built with AI agents
+# сюжетно — a paid service where every process is designed not to fail
 
 **Try it:** [siuzhetno.com](https://siuzhetno.com) · Telegram [@siuzhetno_bot](https://t.me/siuzhetno_bot)
 
 **Code:** private. Read access for an interviewer on request.
 
-I build software by directing AI coding agents. I set the goals and constraints, make the decisions, and check the result. The agents write the code. This page shows how that process works on a real, paid product.
+A Telegram bot and website that write a personalised Russian children's story for Russian-speaking families abroad. A parent answers a short questionnaire, pays, and gets the story. Open to everyone since November 2026, with card and QR payments, a subscription, refunds and electronic tax invoices in Argentina.
 
-## The product
+I designed the service and its rules; AI agents wrote the code under them. My background is IT service management, and I approached this the same way: find where the process can break, then make that failure impossible or visible.
 
-A Telegram bot and website that write a personalised Russian children's story for Russian-speaking families abroad. A parent answers a short questionnaire, pays, and gets one story as one message. Nobody reads a story before it is delivered, so the system has to be safe and correct on its own.
+## Money in an inflationary economy
 
-Open to everyone since 9 November 2026. Card and QR payments through Mercado Pago, a subscription, a three-story bundle, automatic refunds and electronic tax invoices (ARCA, Argentina).
+Prices are in Argentine pesos, costs are in dollars, and the peso moves every week.
 
-<!-- Screenshots: docs/img/story.png (a delivered story), docs/img/cabinet.png (owner's dashboard), docs/img/tests.png (green CI run) -->
+- **Price follows cost, but not every tick.** The peso price is calculated from the dollar cost at the day's rate, taken from two independent sources. A monthly price list is reviewed on the 1st with a 5% dead zone and a cap on each move. Between reviews the price can only rise, and only if the peso has weakened 15% on two readings in a row or the story would sell below cost.
+- **No safeguard that stops sales.** If a rate source is down, the last known rate stays and a second source is checked. A jump of more than 25% is accepted only when both sources agree.
+- **The customer hears first.** When a subscription price changes, the parent is told at least three days before the next charge, and Mercado Pago gets the new amount only after the message went out. If the parent cannot be reached, the old price stays.
+- **Payments for people without local cards.** Families abroad often have no Argentine card, and foreign bank apps would not pay an Argentine QR code. Crypto wallets do. A QR flow was added for them and tested live with a real payer.
+- **Every payment is accounted for.** Every write to Mercado Pago carries an idempotency key and is sent once; an unclear answer is checked, never retried blindly. Tax invoices (Factura C) and credit notes are issued automatically through ARCA, each refund is a record tied to its credit note, and a duplicate or orphaned payment is returned by rule.
 
-| | |
-|---|---|
-| Time | ~3 months, one person plus agents |
-| Code | ~27,000 lines of Python, ~670 commits |
-| Tests | ~1,100, including end-to-end runs through the real bot dispatcher |
-| Decisions | 21 architecture decision records |
-| Stack | Python, SQLite, Pydantic, OpenRouter, Mercado Pago, Hetzner, GitHub Actions |
+## No human reads a story before the child does
 
-## How I run the agents
+- **Two gates before delivery.** A deterministic filter, then a model judge working from a versioned rubric. Both must pass.
+- **A model never makes an irreversible decision.** Money, deletion and sending are decided by people or by rules fixed in code.
+- **Failure costs the parent nothing.** A story is generated only after payment. If the model service is down, the order waits instead of burning an attempt; after three failed rounds the refund is automatic.
+- **Knowing where a tool stops.** The word-list filter is documented as a pre-filter only and must not grow into child-safety detection.
+- **Changes are measured, not felt.** Conditions are written down before each run, and negative results are recorded like wins. The judge was calibrated from blocking 82% of ordinary drafts down to 13% while still catching every known-bad story. A cheaper model turned out to make each story more expensive, because the judge kept sending its drafts back, so the default stayed.
 
-**One rules file, read on every call.** [`CLAUDE.md`](CLAUDE.md) holds the invariants with their reasons. It stays short because every line is paid for on every call. Details live in separate docs, and the rules file says when to read them.
+## Security and privacy
 
-**Decisions are binding.** An accepted ADR is never edited; a change is a new ADR. Code that contradicts an accepted ADR is a bug. This stops one session from quietly undoing another session's decision.
+- **Threat model mapped to [OWASP Top 10:2025](https://owasp.org/Top10/) and [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/).** For every item: what the threat looks like in this service, the measure, and the test that checks it. An item without a test counts as not done.
+- **Examples:** the payment webhook is accepted only with a valid signature and a matching amount; the Telegram sign-in is tested against a fake provider with forged keys, wrong audience and `alg: none`; dependencies are pinned by hash and audited in CI; parent input reaches the model as material, never as instructions; the model has no tools, network or database access.
+- **Privacy by default.** `/delete` erases everything personal and first offers the stories as a file; payment records stay without personal data. Logs never hold a parent's words, query strings or exception messages. Voice is never written to disk. Every outside service that receives a parent's data is named in the privacy policy before it goes live.
+- **Isolation in production.** Each service runs as its own system user with its own secrets file.
 
-**A recurring mistake becomes a rule.** A refund routine once checked a run-mode flag instead of the order, and marked a real order as refunded with no money moving. Now what was paid is stored on the order itself, refunds route by it, and the function that allowed the bug is gone.
+## Operations
 
-**Checkpoints with the cost stated.** Before a long chain of work the agent gives the plan and what is expensive in it, then waits. Sub-agents only on approval. This came from one session that used a whole usage limit without asking.
+- A watchdog checks every five minutes: the bot's identity, its public profile (restored automatically if it drifts), refund spikes, paid orders stuck for 30 minutes, the model balance, repeated model failures. A network blip alerts only after three failed checks in a row; a revoked token alerts at once.
+- Orders interrupted by a restart are recovered automatically. A deploy copies the database first and is complete only when the service reports itself alive.
 
-**Agent findings are candidates, not facts.** A cleanup survey reported "dead code" that turned out to be part of the writer's prompt. Checking before deleting changed the plan.
+## How I run AI development
 
-**Wrong things are made structurally hard.** A test fails if the core imports a framework. A database constraint makes a double gift impossible. Every racing state change is a compare-and-swap. A pre-commit hook rejects control characters, after a `\b` in a script turned into a backspace twice.
+- **One rules file the agent reads on every call:** [`CLAUDE.md`](CLAUDE.md), invariants with their reasons. Short, because every line is paid for on every call.
+- **Decisions are binding.** 21 accepted architecture decision records. An accepted ADR is never edited, and code that contradicts one is a bug.
+- **A recurring mistake becomes a rule.** A refund once routed by a run-mode flag instead of the order and closed a real order with no money moving. Now what was paid is the order's own fact, and the function that allowed the bug is gone.
+- **Checkpoints with the cost stated.** Before a long chain of work the agent gives the plan and what is expensive in it, then waits.
+- **Agent findings are candidates, not facts.** A "dead code" report turned out to be part of the writer's prompt; checking before deleting changed the plan.
 
-## Decisions worth a look
+## Architecture
 
-- **No human in the loop, by design.** Every story passes two gates: a free deterministic filter, then a model judge working from a versioned rubric. A failed generation keeps the payment; after three failed rounds the refund is automatic.
-- **A model never takes an irreversible action.** Moving money, deleting and sending are decided by people or by rules fixed in code.
-- **Knowing where a tool stops.** The word-list filter is documented as a pre-filter only and must not grow into child-safety detection. That job belongs to the layer that understands context.
-- **Overruling the agent's caution.** It stopped sales whenever the exchange-rate source was down. I required the last known rate plus a second live source. A safeguard that stops revenue is not free.
-- **Product judgement over neat engineering.** Refunds on the three-story bundle went from per-story shares to all-or-nothing within a day, recorded as a new ADR.
-
-## Measured, not guessed
-
-Every change to a prompt, rubric, threshold or model is measured on a fixed set of profiles, with the conditions written down before the run. Negative results are recorded the same way as wins. Some results:
-
-- **Judge calibration:** blocking of ordinary drafts went from 82% to 13%, and all five hand-rated flawed stories are still blocked. Two runs of the judge agree 81% of the time, so one run is never treated as proof.
-- **Cheaper is not cheaper.** With lower model effort each attempt cost less, but the judge kept returning the drafts: 1 of 3 stories delivered, at five times the cost. A cheaper writer model showed the same pattern on 15 profiles. The default stayed.
-- **Writer comparison:** four alternative models on 15 profiles, $4.86 in total. None beat the current writer.
-- **Load test (mock):** 60 and 200 parents at once, 0 lost, 0 doubled, 0 delivered to the wrong family.
-- **Live payments:** QR payment, signed webhook, story on the first generation, tax invoice issued, refund back in the payer's wallet within minutes, with a real payer other than me.
-
-## Architecture in one line
-
-One core and three adapters: the bot, the website and the owner's dashboard. The core imports no framework, and a test enforces it.
+One core and three adapters: the bot, the website and the owner's dashboard. The core imports no framework, and a test enforces it. Python, SQLite, Mercado Pago, ARCA, OpenRouter, Hetzner, GitHub Actions; about 1,100 tests, including end-to-end runs through the real bot dispatcher.
