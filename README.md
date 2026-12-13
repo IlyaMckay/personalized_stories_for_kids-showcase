@@ -1,4 +1,4 @@
-# сюжетно — a paid service where every process is designed not to fail
+# Siuzhetno — a paid service where every process is designed not to fail
 
 **Try it:** [siuzhetno.com](https://siuzhetno.com) · Telegram [@siuzhetno_bot](https://t.me/siuzhetno_bot)
 
