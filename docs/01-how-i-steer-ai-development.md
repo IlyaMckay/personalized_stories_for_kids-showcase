@@ -35,8 +35,7 @@ section of ADR-018 the day after it was accepted (see [decisions](03-decisions.m
 
 All deferred work lives in one file. A task is closed only when there is a check for it (a test, a measurement,
 a screenshot), and then its row becomes one dated line in a "done" table with the check beside it. No struck-through
-rows, no side notes. A [slice of it](../samples/task-ledger-excerpt.md) is in `samples/`.
-
+rows, no side notes.
 The ledger also separates **debt** from **later, on condition**. When the agent summarised "what is left", it
 included a conditional section as if it were debt; I questioned it, and the summary was corrected to count only what
 is actually owed.
