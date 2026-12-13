@@ -65,7 +65,3 @@ If you have fifteen:
 Source code of the product, the prompts, the questionnaire, the live data, and anything that identifies a customer
 or the business. The excerpts in `samples/` are real but trimmed of anything that does. Some documents in the
 private repository are in Russian; those quoted here are translated.
-
----
-
-*Author: add your name and contact here.*
